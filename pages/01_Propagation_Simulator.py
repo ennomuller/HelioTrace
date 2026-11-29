@@ -14,7 +14,7 @@ import astropy.units as u
 import pandas as pd
 import streamlit as st
 
-from heliotrace.config import KEY_SIM_CONFIG, KEY_SIM_RESULTS
+from heliotrace.config import KEY_SIM_CONFIG, KEY_SIM_INPUTS, KEY_SIM_RESULTS
 from heliotrace.i18n import render_lang_toggle, t
 from heliotrace.models.schemas import (
     DerivedGCSParams,
@@ -137,18 +137,22 @@ def _format_cme_mass_from_v_apex(v_apex_kms: float, m_override_g: float | None) 
 init_session_state()
 config, gcs_params, obs_df, run_clicked, task_states = render_sidebar()
 gcs_params_entered = task_states["gcs"] == "ready"
+target_ready = task_states["target"] != "missing"
 render_lang_toggle(t("page.sim.title"))
 
 # ---------------------------------------------------------------------------
 # Page header
 # ---------------------------------------------------------------------------
-st.caption(
-    t("page.sim.caption").format(
-        event=config.event_str,
-        target=config.target.name,
-        dist=config.target.distance,
+if target_ready:
+    st.caption(
+        t("page.sim.caption").format(
+            event=config.event_str,
+            target=config.target.name,
+            dist=config.target.distance,
+        )
     )
-)
+else:
+    st.caption(t("page.sim.caption_no_target").format(event=config.event_str))
 
 # ---------------------------------------------------------------------------
 # Build the merged 7-column DataFrame (obs rows + GCS param columns broadcast)
@@ -161,6 +165,13 @@ _obs_clean = (
     .reset_index(drop=True)
 )
 has_obs = len(_obs_clean) >= 2
+
+# Everything a simulation run depends on, to detect results that became outdated
+current_inputs = (
+    config,
+    gcs_params,
+    tuple(_obs_clean[["datetime", "height"]].itertuples(index=False, name=None)),
+)
 
 if has_obs:
     clean_df = _obs_clean.copy()
@@ -178,7 +189,9 @@ else:
 proj_ratio = 0.0
 target_hit_geometry = False
 
-if gcs_params_entered:
+geometry_ready = gcs_params_entered and target_ready
+
+if geometry_ready:
     with st.spinner(t("page.sim.gcs_spinner")):
         proj_ratio = _cached_projection_ratio(
             alpha_deg=gcs_params.half_angle_deg,
@@ -207,6 +220,8 @@ with tab1:
 
     if not gcs_params_entered:
         st.info(t("page.sim.gcs_info"))
+    elif not target_ready:
+        st.info(t("sidebar.target_unresolved"))
     else:
         if target_hit_geometry:
             st.success(t("page.sim.gcs_hit").format(target=config.target.name, ratio=proj_ratio))
@@ -249,8 +264,11 @@ with tab_kin:
             _vt_val = f"{derived.v_apex_kms * proj_ratio:.0f} km/s"
             _vt_sub = f"toward {config.target.name}"
             _vt_accent = "#1f77b4"
+        elif not geometry_ready:
+            _pr_val, _pr_sub, _pr_accent = "—", None, "#888"
+            _vt_val, _vt_sub, _vt_accent = "—", None, "#888"
         else:
-            _pr_val = f"{proj_ratio:.4f}" if gcs_params_entered else "—"
+            _pr_val = f"{proj_ratio:.4f}"
             _pr_sub = '<span style="color:#d62728;font-weight:600">MISS</span>'
             _pr_accent = "#d62728"
             _vt_val = "MISS"
@@ -328,6 +346,7 @@ with tab2:
                     results = run_full_simulation(clean_df, config)
                     st.session_state[KEY_SIM_RESULTS] = results
                     st.session_state[KEY_SIM_CONFIG] = config
+                    st.session_state[KEY_SIM_INPUTS] = current_inputs
                     st.success(t("page.sim.sim_success"))
                 except ValueError as exc:
                     st.error(t("page.sim.sim_err_invalid").format(exc=exc))
@@ -351,6 +370,9 @@ with tab2:
         st.stop()
 
     assert stored_config is not None
+
+    if st.session_state.get(KEY_SIM_INPUTS) != current_inputs:
+        st.warning(t("page.sim.results_stale"))
 
     if not results.target_hit:
         st.error(t("page.sim.geom_miss").format(target=stored_config.target.name))

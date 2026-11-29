@@ -180,6 +180,10 @@ DE: dict[str, str] = {
     "page.sim.sim_err_unexpected": (
         "Simulation mit unerwartetem Fehler abgebrochen: {exc_type}: {exc}"
     ),
+    "page.sim.results_stale": (
+        "Die Eingaben haben sich seit diesem Lauf geändert. Bitte **▶ Simulation starten** drücken."
+    ),
+    "page.sim.caption_no_target": "Ereignis: **{event}** | Modelle: DBM · MoDBM",
     "page.sim.no_results_info": (
         "ℹ️ Noch keine Ergebnisse. Parameter in der Seitenleiste konfigurieren "
         "und **▶ Simulation starten** drücken."
@@ -300,7 +304,7 @@ DE: dict[str, str] = {
     "sidebar.target_datetime": "Zielposition Zeitpunkt (UTC)",
     "sidebar.calculate_position": "Position berechnen",
     "sidebar.calculate_position_help": "Ruft Echtzeit-Koordinaten über sunpy und die JPL Horizons API ab.",
-    "sidebar.fetching_target": "Hole {body} Position...",
+    "sidebar.target_unresolved": "Position unbekannt. Mit **Position berechnen** abrufen.",
     "sidebar.target_name": "Zielname",
     "sidebar.target_lon": "Lon [deg]",
     "sidebar.target_lat": "Lat [deg]",

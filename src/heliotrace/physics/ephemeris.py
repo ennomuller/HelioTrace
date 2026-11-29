@@ -8,6 +8,9 @@ import astropy.units as u
 from astropy.time import Time
 from sunpy.coordinates import get_body_heliographic_stonyhurst, get_horizons_coord
 
+#: Horizons IDs for spacecraft whose plain name is ambiguous.
+HORIZONS_IDS: dict[str, str] = {"ACE": "-92"}
+
 
 class EphemerisError(Exception):
     """Raised when an ephemeris lookup fails."""
@@ -27,7 +30,7 @@ def get_target_coordinates(
         if is_planet:
             coord = get_body_heliographic_stonyhurst(body_name.lower(), time=time_obj)
         else:
-            coord = get_horizons_coord(body_name, time=time_obj)
+            coord = get_horizons_coord(HORIZONS_IDS.get(body_name, body_name), time=time_obj)
 
         lon = coord.lon.to_value(u.deg)
         lat = coord.lat.to_value(u.deg)

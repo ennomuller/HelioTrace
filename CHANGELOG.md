@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Planet positions** are computed from the selected date, so Earth no longer sits at 0° latitude.
+
+### Added
+
+- **Target selection** — Planets and spacecraft with ephemeris lookup for a chosen date.
+- **Outdated results** are flagged when the inputs have changed since the last run.
+
+### Fixed
+
+- The simulated target could differ from the selected one: changing the target without
+  recalculating, a failed lookup, or visiting the custom inputs silently fell back to 1 AU.
+- Crash when switching to a custom target after selecting a planet beyond 5 AU.
+- ACE positions could not be looked up because the name is ambiguous in JPL Horizons.
+
+---
+
 ## [0.4.0] — 2026-04-21
 
 ### Added

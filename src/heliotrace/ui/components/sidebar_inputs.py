@@ -13,24 +13,15 @@ from typing import Literal, cast
 import pandas as pd
 import streamlit as st
 
-from heliotrace.config import (
-    DEFAULT_OBS_ROWS,
-    PLANET_TARGETS,
-    SATELLITE_TARGETS,
-    TARGET_CATEGORIES,
-)
+from heliotrace.config import DEFAULT_OBS_ROWS
 from heliotrace.i18n import t
 from heliotrace.models.schemas import GCSParams, SimulationConfig, TargetConfig
-from heliotrace.physics.ephemeris import EphemerisError, get_target_coordinates
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def _cached_target_coordinates(
-    body_name: str, obstime: datetime, is_planet: bool
-) -> tuple[float, float, float]:
-    """Cache ephemeris lookups for an hour (spacecraft lookups hit the network)."""
-    return get_target_coordinates(body_name, obstime, is_planet)
-
+from heliotrace.ui.components.target_input import (
+    EXAMPLE_TARGET_STATE,
+    init_target_state,
+    render_target_inputs,
+    resolve_target,
+)
 
 TaskStatus = Literal["missing", "default", "ready"]
 TaskStates = dict[str, TaskStatus]
@@ -70,6 +61,12 @@ _GCS_FALLBACKS = {
     "half_angle_deg": 25.0,
     "kappa": 0.25,
 }
+
+#: Placeholder while the position is unknown. NaN instead of real coordinates, so it can
+#: never produce a plausible-looking result.
+_UNRESOLVED_TARGET = TargetConfig(
+    name="—", lon=float("nan"), lat=float("nan"), distance=float("nan")
+)
 
 _SIDEBAR_LAYOUT_CSS = """
 <style>
@@ -130,7 +127,12 @@ def _get_section_source(section: str) -> TaskSource:
 
 
 def _format_section_title(label: str, state: TaskStatus) -> str:
-    """Return a compact expander title with trailing status marker."""
+    """
+    Return a compact expander title with trailing status marker.
+
+    Expanders using it need a ``key``: without one Streamlit identifies them by label and
+    collapses them whenever the marker changes.
+    """
     return f"{label} · {_get_status_led(state)}"
 
 
@@ -138,14 +140,6 @@ def _init_sidebar_state() -> None:
     """Ensure all sidebar widget keys exist before top-down status evaluation."""
     defaults: dict[str, object] = {
         "sb_event_str": "",
-        "sb_target_category": "Planet",
-        "sb_target_body": "Earth",
-        "sb_target_datetime": datetime(2023, 10, 28, 12, 0),
-        "sb_target_confirmed": True,  # Earth is confirmed by default
-        "sb_target_name": "Earth",
-        "sb_target_lon": 0.0,
-        "sb_target_lat": 0.0,
-        "sb_target_dist": 1.0,
         "sb_gcs_lon": "",
         "sb_gcs_lat": "",
         "sb_gcs_tilt": "",
@@ -169,24 +163,17 @@ def _init_sidebar_state() -> None:
     }
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
+    init_target_state()
 
 
 def _fill_example() -> None:
-    """Populate session state with the 2023-10-28 example event and trigger a rerun."""
-    for key, val in _EXAMPLE.items():
+    """Button callback: populate session state with the 2023-10-28 example event."""
+    for key, val in {**_EXAMPLE, **EXAMPLE_TARGET_STATE}.items():
         st.session_state[key] = val
-    st.session_state["sb_target_category"] = "Planet"
-    st.session_state["sb_target_body"] = "Earth"
-    st.session_state["sb_target_confirmed"] = True
-    st.session_state["sb_target_name"] = "Custom"
-    st.session_state["sb_target_lon"] = 0.0
-    st.session_state["sb_target_lat"] = 0.0
-    st.session_state["sb_target_dist"] = 1.0
     st.session_state["sb_editor_counter"] = st.session_state.get("sb_editor_counter", 0) + 1
     for section in _TASK_ORDER:
         _mark_section_source(section, "example")
     st.session_state.pop("sb_obs_data", None)
-    st.rerun()
 
 
 def _clean_observations(obs_df: pd.DataFrame) -> pd.DataFrame:
@@ -354,9 +341,7 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
     _init_sidebar_state()
 
     raw_event_str = str(st.session_state.get("sb_event_str", "") or "")
-    target_category = str(st.session_state.get("sb_target_category", "Planet"))
-    target_body = str(st.session_state.get("sb_target_body", "Earth"))
-    target_confirmed = bool(st.session_state.get("sb_target_confirmed", False))
+    target, target_error = resolve_target()
 
     gcs_values = _normalise_gcs_inputs(
         st.session_state.get("sb_gcs_lon"),
@@ -371,9 +356,9 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
     }
     task_states = _compute_task_states(
         event_str_raw=raw_event_str,
-        category=target_category,
-        body=target_body,
-        confirmed_status=target_confirmed,
+        category=str(st.session_state["sb_target_category"]),
+        body=str(st.session_state["sb_target_body"]),
+        confirmed_status=target is not None,
         gcs_values=gcs_values,
         obs_df=current_obs_df,
         w=int(st.session_state.get("sb_w", 390)),
@@ -381,8 +366,10 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
         ssn=int(st.session_state.get("sb_ssn", 100)),
         sources=sources,
     )
-    run_disabled = task_states["gcs"] == "missing" or task_states["ht"] == "missing"
+    run_disabled = "missing" in (task_states["target"], task_states["gcs"], task_states["ht"])
     missing_requirements: list[str] = []
+    if task_states["target"] == "missing":
+        missing_requirements.append(t("sidebar.section_target"))
     if task_states["gcs"] == "missing":
         missing_requirements.append(t("sidebar.section_gcs"))
     if task_states["ht"] == "missing":
@@ -423,6 +410,7 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
             with st.expander(
                 _format_section_title(t("sidebar.section_event"), task_states["event"]),
                 expanded=False,
+                key="sidebar-section-event",
             ):
                 event_str = st.text_input(
                     t("sidebar.event_label"),
@@ -437,136 +425,16 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
             with st.expander(
                 _format_section_title(t("sidebar.section_target"), task_states["target"]),
                 expanded=False,
+                key="sidebar-section-target",
             ):
-                cat_map = {
-                    "Planet": t("sidebar.cat_planet"),
-                    "Spacecraft": t("sidebar.cat_spacecraft"),
-                    "Custom": t("sidebar.cat_custom"),
-                }
-                category = st.selectbox(
-                    t("sidebar.target_category"),
-                    options=TARGET_CATEGORIES,
-                    format_func=lambda x: str(cat_map.get(str(x), x)),
-                    key="sb_target_category",
-                    on_change=_mark_section_source,
-                    args=("target",),
+                render_target_inputs(
+                    target, target_error, on_change=lambda: _mark_section_source("target")
                 )
-
-                is_custom = category == "Custom"
-                is_planet = category == "Planet"
-
-                if not is_custom:
-                    options = PLANET_TARGETS if is_planet else SATELLITE_TARGETS
-                    # Ensure current body is in options, otherwise default to first
-                    current_body = st.session_state.get("sb_target_body")
-                    if current_body not in options:
-                        st.session_state["sb_target_body"] = options[0]
-
-                    body_choice = st.selectbox(
-                        t("sidebar.target_body"),
-                        options=options,
-                        key="sb_target_body",
-                        on_change=_mark_section_source,
-                        args=("target",),
-                    )
-
-                    target_datetime = st.datetime_input(
-                        t("sidebar.target_datetime"), key="sb_target_datetime"
-                    )
-
-                    if st.button(
-                        t("sidebar.calculate_position"),
-                        help=t("sidebar.calculate_position_help"),
-                        use_container_width=True,
-                    ):
-                        try:
-                            with st.spinner(t("sidebar.fetching_target", body=body_choice)):
-                                lon, lat, dist = _cached_target_coordinates(
-                                    body_choice, target_datetime, is_planet
-                                )
-                            st.session_state["sb_target_lon"] = lon
-                            st.session_state["sb_target_lat"] = lat
-                            st.session_state["sb_target_dist"] = dist
-                            st.session_state["sb_target_name"] = body_choice
-                            st.session_state["sb_target_confirmed"] = True
-                        except EphemerisError as e:
-                            st.error(str(e))
-                            st.session_state["sb_target_confirmed"] = False
-                else:
-                    st.text_input(
-                        t("sidebar.target_name"),
-                        value=str(st.session_state.get("sb_target_name", "Earth")),
-                        key="sb_target_name",
-                        on_change=_mark_section_source,
-                        args=("target",),
-                    )
-                    cc1, cc2 = st.columns(2)
-                    cc1.number_input(
-                        t("sidebar.target_lon"),
-                        value=float(st.session_state.get("sb_target_lon", 0.0)),
-                        min_value=-180.0,
-                        max_value=180.0,
-                        step=0.5,
-                        format="%.1f",
-                        key="sb_target_lon",
-                        on_change=_mark_section_source,
-                        args=("target",),
-                    )
-                    cc2.number_input(
-                        t("sidebar.target_lat"),
-                        value=float(st.session_state.get("sb_target_lat", 0.0)),
-                        min_value=-90.0,
-                        max_value=90.0,
-                        step=0.5,
-                        format="%.1f",
-                        key="sb_target_lat",
-                        on_change=_mark_section_source,
-                        args=("target",),
-                    )
-                    st.number_input(
-                        t("sidebar.target_dist"),
-                        value=float(st.session_state.get("sb_target_dist", 1.0)),
-                        min_value=0.01,
-                        max_value=5.0,
-                        step=0.01,
-                        format="%.3f",
-                        key="sb_target_dist",
-                        on_change=_mark_section_source,
-                        args=("target",),
-                    )
-                    if st.button("Confirm Target", use_container_width=True):
-                        st.session_state["sb_target_confirmed"] = True
-
-                if st.session_state.get("sb_target_confirmed", False):
-                    # Display the confirmed caption
-                    c_lon = st.session_state.get("sb_target_lon", 0.0)
-                    c_lat = st.session_state.get("sb_target_lat", 0.0)
-                    c_dist = st.session_state.get("sb_target_dist", 1.0)
-                    c_name = st.session_state.get("sb_target_name", "Earth")
-                    st.markdown(
-                        t(
-                            "sidebar.target_caption",
-                            name=c_name,
-                            lon=c_lon,
-                            lat=c_lat,
-                            dist=c_dist,
-                        )
-                    )
-
-                    target = TargetConfig(
-                        name=c_name,
-                        lon=float(c_lon),
-                        lat=float(c_lat),
-                        distance=float(c_dist),
-                    )
-                else:
-                    st.warning("Please calculate or confirm a target.")
-                    # Provide a dummy target so the config doesn't crash before confirmation
-                    target = TargetConfig(name="Unconfirmed", lon=0.0, lat=0.0, distance=1.0)
 
             with st.expander(
                 _format_section_title(t("sidebar.section_gcs"), task_states["gcs"]),
                 expanded=False,
+                key="sidebar-section-gcs",
             ):
                 st.caption(t("sidebar.gcs_caption"))
                 gcs_lon_str = st.text_input(
@@ -649,6 +517,7 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
             with st.expander(
                 _format_section_title(t("sidebar.section_ht"), task_states["ht"]),
                 expanded=False,
+                key="sidebar-section-ht",
             ):
                 st.caption(t("sidebar.obs_caption"))
                 obs_df: pd.DataFrame = st.data_editor(
@@ -712,6 +581,7 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
             with st.expander(
                 _format_section_title(t("sidebar.section_drag"), task_states["drag"]),
                 expanded=False,
+                key="sidebar-section-drag",
             ):
                 with st.container(border=True):
                     st.markdown(t("sidebar.dbm_only"))
@@ -823,7 +693,7 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
 
     config = SimulationConfig(
         event_str=event_str_clean,
-        target=target,
+        target=target or _UNRESOLVED_TARGET,
         height_error=float(height_error or 0.25),
         w=float(w or 390),
         w_type=str(w_type or "slow"),

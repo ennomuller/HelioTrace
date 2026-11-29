@@ -172,6 +172,10 @@ EN: dict[str, str] = {
     "page.sim.sim_err_unexpected": (
         "Simulation failed with an unexpected error: {exc_type}: {exc}"
     ),
+    "page.sim.results_stale": (
+        "The inputs have changed since this run. Press **▶ Run Simulation** to update."
+    ),
+    "page.sim.caption_no_target": "Event: **{event}** | Models: DBM · MoDBM",
     "page.sim.no_results_info": (
         "ℹ️ No results yet. Configure parameters in the sidebar and press **▶ Run Simulation**."
     ),
@@ -285,7 +289,7 @@ EN: dict[str, str] = {
     "sidebar.target_datetime": "Target Position Datetime (UTC)",
     "sidebar.calculate_position": "Calculate Position",
     "sidebar.calculate_position_help": "Fetches real-time coordinates using the sunpy package and JPL Horizons API.",
-    "sidebar.fetching_target": "Fetching {body} position...",
+    "sidebar.target_unresolved": "Position unknown. Press **Calculate Position** to look it up.",
     "sidebar.target_name": "Target name",
     "sidebar.target_lon": "Lon [deg]",
     "sidebar.target_lat": "Lat [deg]",

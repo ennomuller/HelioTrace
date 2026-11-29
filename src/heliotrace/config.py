@@ -13,6 +13,7 @@ from datetime import datetime
 # ---------------------------------------------------------------------------
 KEY_SIM_RESULTS: str = "simulation_results"
 KEY_SIM_CONFIG: str = "simulation_config"
+KEY_SIM_INPUTS: str = "simulation_inputs"
 
 # ---------------------------------------------------------------------------
 # Target Catalogs
