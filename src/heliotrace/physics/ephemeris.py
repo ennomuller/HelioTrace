@@ -2,16 +2,11 @@
 Ephemeris lookups for planets and spacecraft using sunpy.
 """
 
-import contextlib
 from datetime import datetime
 
 import astropy.units as u
-import streamlit as st
 from astropy.time import Time
-
-# Handled by dependency management, but keeps type checkers happy if missing during dev
-with contextlib.suppress(ImportError):
-    from sunpy.coordinates import get_body_heliographic_stonyhurst, get_horizons_coord
+from sunpy.coordinates import get_body_heliographic_stonyhurst, get_horizons_coord
 
 
 class EphemerisError(Exception):
@@ -20,7 +15,6 @@ class EphemerisError(Exception):
     pass
 
 
-@st.cache_data(ttl=3600)
 def get_target_coordinates(
     body_name: str, obstime: datetime, is_planet: bool
 ) -> tuple[float, float, float]:

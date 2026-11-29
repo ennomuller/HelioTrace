@@ -28,7 +28,7 @@ _PAGE_PATH = Path(__file__).resolve().parent.parent / "pages" / "01_Propagation_
 
 def _load_page_function(func_name: str):  # noqa: ANN201
     """Extract and compile a single function from the simulator page module."""
-    source = _PAGE_PATH.read_text()
+    source = _PAGE_PATH.read_text(encoding="utf-8")
     tree = ast.parse(source)
     for node in ast.iter_child_nodes(tree):
         if isinstance(node, ast.FunctionDef) and node.name == func_name:
@@ -74,7 +74,7 @@ def test_simulation_importable() -> None:
 
 
 def test_page_uses_sidebar_task_states() -> None:
-    source = _PAGE_PATH.read_text()
+    source = _PAGE_PATH.read_text(encoding="utf-8")
     assert "config, gcs_params, obs_df, run_clicked, task_states = render_sidebar()" in source
     assert 'gcs_params_entered = task_states["gcs"] == "ready"' in source
 
@@ -87,7 +87,7 @@ def test_sidebar_fill_example_uses_callback() -> None:
         / "ui"
         / "components"
         / "sidebar_inputs.py"
-    ).read_text()
+    ).read_text(encoding="utf-8")
     assert 't("sidebar.fill_example")' in sidebar_source
     assert "use_container_width=True" in sidebar_source
     assert "on_click=_fill_example" in sidebar_source
@@ -101,7 +101,7 @@ def test_sidebar_mass_override_uses_text_input() -> None:
         / "ui"
         / "components"
         / "sidebar_inputs.py"
-    ).read_text()
+    ).read_text(encoding="utf-8")
     assert "m_override_str = st.text_input(" in sidebar_source
     assert 'key="sb_mass_override"' in sidebar_source
 
@@ -114,7 +114,7 @@ def test_sidebar_run_button_appears_before_title() -> None:
         / "ui"
         / "components"
         / "sidebar_inputs.py"
-    ).read_text()
+    ).read_text(encoding="utf-8")
 
     run_index = sidebar_source.index('with st.container(key="sidebar-run-button")')
     title_index = sidebar_source.index('st.title(t("sidebar.title"))')
@@ -308,3 +308,25 @@ class TestMiniMetric:
         html = _mini_metric("Δ", "-1.5 h", delta="-1.5 h", delta_positive=False)
         assert "#d62728" in html
         assert "-1.5 h" in html
+
+
+# ---------------------------------------------------------------------------
+# Architecture: the physics/simulation/model layers must stay UI-free
+# ---------------------------------------------------------------------------
+_SRC_PATH = Path(__file__).resolve().parent.parent / "src" / "heliotrace"
+
+
+@pytest.mark.parametrize("layer", ["physics", "simulation", "models"])
+def test_core_layers_do_not_import_streamlit(layer: str) -> None:
+    offenders = []
+    for path in sorted((_SRC_PATH / layer).rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            else:
+                continue
+            if any(name.split(".")[0] == "streamlit" for name in names):
+                offenders.append(path.name)
+    assert offenders == []

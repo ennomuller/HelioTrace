@@ -43,7 +43,8 @@ COPY .streamlit/ ./.streamlit/
 
 # --- Health check & port ---
 EXPOSE 8501
-HEALTHCHECK CMD curl --fail http://localhost:8501/_stcore/health
+# python:3.13-slim ships without curl, so probe with the stdlib instead.
+HEALTHCHECK CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=5)"]
 
 # --- Launch (use the venv created by uv) ---
 ENV PATH="/app/.venv/bin:$PATH"

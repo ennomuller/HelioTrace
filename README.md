@@ -74,7 +74,7 @@ HelioTrace is built on peer-reviewed heliophysics research, utilizing the follow
 | :---------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------- |
 | **3D CME Shape**        | Graduated Cylindrical Shell (GCS) –[Thernisien et al. (2006)](https://doi.org/10.1086/508254)                                                                                                                                   | 3D flux-rope modelling to extract physical dimensions and kinematics.               |
 | **Constant-Drag Force** | Drag-Based Model (DBM) –[Vršnak et al. (2013)](https://doi.org/10.1007/s11207-012-0035-4)                                                                                                                                      | Analytical equation of motion featuring a constant solar wind speed estimate.      |
-| **Variable-Drag Force** | Modified DBM (MoDBM) –[Müller (2025)]([https://doi.org/10.5281/zenodo.18788366](https://doi.org/10.5281/zenodo.18788366)), solar wind profiles from[Venzmer &amp; Bothmer (2018)](https://doi.org/10.1051/0004-6361/201731831) | Numerically integrated solution with distance- and SSN-dependent solar wind models. |
+| **Variable-Drag Force** | Modified DBM (MoDBM) –[Müller (2025)](https://doi.org/10.5281/zenodo.18788366), solar wind profiles from[Venzmer &amp; Bothmer (2018)](https://doi.org/10.1051/0004-6361/201731831) | Numerically integrated solution with distance- and SSN-dependent solar wind models. |
 
 ---
 

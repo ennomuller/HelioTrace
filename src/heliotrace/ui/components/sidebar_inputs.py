@@ -23,6 +23,15 @@ from heliotrace.i18n import t
 from heliotrace.models.schemas import GCSParams, SimulationConfig, TargetConfig
 from heliotrace.physics.ephemeris import EphemerisError, get_target_coordinates
 
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _cached_target_coordinates(
+    body_name: str, obstime: datetime, is_planet: bool
+) -> tuple[float, float, float]:
+    """Cache ephemeris lookups for an hour (spacecraft lookups hit the network)."""
+    return get_target_coordinates(body_name, obstime, is_planet)
+
+
 TaskStatus = Literal["missing", "default", "ready"]
 TaskStates = dict[str, TaskStatus]
 TaskSource = Literal["system_default", "example", "user"]
@@ -472,7 +481,7 @@ def render_sidebar() -> tuple[SimulationConfig, GCSParams, pd.DataFrame, bool, T
                     ):
                         try:
                             with st.spinner(t("sidebar.fetching_target", body=body_choice)):
-                                lon, lat, dist = get_target_coordinates(
+                                lon, lat, dist = _cached_target_coordinates(
                                     body_choice, target_datetime, is_planet
                                 )
                             st.session_state["sb_target_lon"] = lon
