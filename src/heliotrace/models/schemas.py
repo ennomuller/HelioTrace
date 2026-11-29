@@ -75,7 +75,7 @@ class SimulationConfig:
 class DerivedGCSParams:
     """Parameters extracted from the GCS data table and the linear H-T fit."""
 
-    r0_rsun: float  # Initial height (max of observed) [R_sun]
+    r0_rsun: float  # Initial apex height (max of observed) [R_sun]
     t0: datetime  # Launch reference time (time of max observed height)
     alpha_deg: float  # Median half-angle [deg]
     kappa: float  # Median aspect ratio
@@ -106,6 +106,7 @@ class SimulationResults:
     projection_ratio: float
     v0_kms: float
     target_hit: bool
+    r0_target_rsun: float | None  # Start radius toward target: apex height × ratio [R_sun]
 
     # DBM
     dbm_series: PropagationSeries | None

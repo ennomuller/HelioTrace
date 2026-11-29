@@ -63,7 +63,7 @@ using a four-step physics workflow:
 
 1. **🌐 3D Reconstruction**: A true 3D model of the CME, optimally obtained from multi-viewpoint satellite data, is used to eliminate 2D projection errors common in traditional forecasting methods.
 2. **📈 Kinematic Tracking**: By tracking the CME's front (or "apex") height across sequential images,  its initial expansion speed radially outward from the Sun's corona can be approximated.
-3. **🎯 Target-Directed Velocity**: Assuming the CME expands self-similarly, the precise velocity component directed at the chosen target (e.g. Earth) can be extracted using a 3D geometric ratio.
+3. **🎯 Target-Directed Velocity**: Assuming the CME expands self-similarly, the precise velocity component directed at the chosen target (e.g. Earth) can be extracted using a 3D geometric ratio. The same ratio gives the CME front's starting distance toward the target.
 4. **🌊 Interplanetary Propagation**: In interplanetary space, the ambient solar wind acts as a drag force. Thus, fast ICMEs brake, while slow ones accelerate. This drag is modelled to forecast accurate arrival times and speeds.
 
 ### Core Physics Frameworks

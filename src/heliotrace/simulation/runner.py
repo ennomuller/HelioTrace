@@ -123,7 +123,7 @@ def run_full_simulation(df: pd.DataFrame, config: SimulationConfig) -> Simulatio
     Steps
     -----
     1. H-T fit → apex velocity and initial conditions.
-    2. Geometric projection → target-directed speed v₀.
+    2. Geometric projection → target-directed speed v₀ and start radius.
     3. DBM ODE integration.
     4. MoDBM ODE integration.
     5. Interpolate arrival time and impact speed at target distance.
@@ -144,7 +144,7 @@ def run_full_simulation(df: pd.DataFrame, config: SimulationConfig) -> Simulatio
     lat = derived.lat_deg * u.deg
     lon = derived.lon_deg * u.deg
     tilt = derived.tilt_deg * u.deg
-    r0 = derived.r0_rsun * u.R_sun
+    r_apex = derived.r0_rsun * u.R_sun
     v_apex = derived.v_apex_kms * u.km / u.s
 
     # --- 2) Geometry: projection ratio → v₀ ---
@@ -165,10 +165,15 @@ def run_full_simulation(df: pd.DataFrame, config: SimulationConfig) -> Simulatio
         v0 = config.v0_override_kms * u.km / u.s
         logger.info("v0 override applied: %.1f km/s", config.v0_override_kms)
 
+    # The ODE propagates the front along the Sun-target line, so it starts at the projected
+    # apex height (self-similar expansion), just like v0 is the projected apex speed.
+    r0_target_rsun = derived.r0_rsun * projection_ratio if target_hit else None
+    r0 = r0_target_rsun * u.R_sun if r0_target_rsun is not None else r_apex
+
     # --- 3) Drag parameters ---
     M_override = (config.m_override_g * u.g) if config.m_override_g is not None else None
     gamma = get_constant_drag_parameter_DBM(
-        r=r0,
+        r=r_apex,
         alpha=alpha,
         kappa=kappa,
         v_apex=v_apex,
@@ -235,6 +240,7 @@ def run_full_simulation(df: pd.DataFrame, config: SimulationConfig) -> Simulatio
         projection_ratio=projection_ratio,
         v0_kms=float(v0.to(u.km / u.s).value),
         target_hit=target_hit,
+        r0_target_rsun=r0_target_rsun,
         dbm_series=series_DBM,
         elapsed_time_DBM_h=elapsed_DBM / 3600.0 if elapsed_DBM is not None else None,
         velocity_arrival_DBM_kms=vel_DBM,

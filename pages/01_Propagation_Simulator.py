@@ -468,7 +468,7 @@ with tab2:
             ec1, ec2 = st.columns(2)
             ec1.metric(
                 "𝒓₀ [R☉]",
-                f"{d.r0_rsun:.2f}",
+                f"{results.r0_target_rsun:.2f}",
                 help=t("page.sim.metric.r0_help"),
             )
             ec2.metric(
@@ -589,7 +589,7 @@ with tab2:
             ec1, ec2 = st.columns(2)
             ec1.metric(
                 "𝒓₀ [R☉]",
-                f"{d.r0_rsun:.2f}",
+                f"{results.r0_target_rsun:.2f}",
                 help=t("page.sim.metric.r0_help"),
             )
             ec2.metric(

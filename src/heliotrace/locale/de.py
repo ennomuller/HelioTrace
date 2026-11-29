@@ -209,8 +209,8 @@ DE: dict[str, str] = {
     "page.sim.inputs_dbm": "Verwendete Eingaben — DBM",
     "page.sim.inputs_modbm": "Verwendete Eingaben — MoDBM",
     "page.sim.metric.r0_help": (
-        "Initiale Apex-Höhe 𝒓₀: größte beobachtete Koronagraphenhöhe, verwendet als "
-        "Startposition r(t=0) der Ausbreitungs-ODE [R☉]."
+        "Startradius 𝒓₀ Richtung Ziel: größte beobachtete Apex-Höhe mal Projektionsverhältnis, "
+        "verwendet als Startposition r(t=0) der Ausbreitungs-ODE [R☉]."
     ),
     "page.sim.metric.t0_help": (
         "Referenz-Startzeit: Zeitstempel der letzten (höchsten) Koronagraphen-Beobachtung, "

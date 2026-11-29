@@ -4,7 +4,7 @@ reproduces the reference result from the 2023-10-28 CME event.
 
 Reference (from MEMORY.md):
     Apex velocity ≈ 773 km/s
-    DBM transit time ≈ 69.4 h
+    DBM transit time ≈ 70.2 h
 """
 
 from __future__ import annotations
@@ -214,7 +214,7 @@ def test_derive_gcs_params_apex_velocity(reference_gcs_df: pd.DataFrame) -> None
 
 
 def test_full_simulation_dbm_transit(reference_gcs_df: pd.DataFrame) -> None:
-    """DBM transit time for the reference event should be close to 69.4 h."""
+    """DBM transit time for the reference event should be close to 70.2 h."""
     from heliotrace.models.schemas import SimulationConfig, TargetConfig
     from heliotrace.simulation.runner import run_full_simulation
 
@@ -233,9 +233,9 @@ def test_full_simulation_dbm_transit(reference_gcs_df: pd.DataFrame) -> None:
     results = run_full_simulation(reference_gcs_df, config)
     assert results.target_hit, "CME should hit Earth for the reference event"
     assert results.elapsed_time_DBM_h is not None
-    # Allow ±10 % tolerance around the reference 69.4 h
+    # Allow ±10 % tolerance around the reference 70.2 h
     assert 60.0 < results.elapsed_time_DBM_h < 80.0, (
-        f"DBM transit = {results.elapsed_time_DBM_h:.1f} h (expected ~69.4)"
+        f"DBM transit = {results.elapsed_time_DBM_h:.1f} h (expected ~70.2)"
     )
 
 

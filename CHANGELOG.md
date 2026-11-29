@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Start radius toward the target** — The drag models now start at the apex height times the
+  projection ratio, consistent with the target-directed speed v₀. They previously started at the
+  full apex height, as in the underlying thesis, which gave flank hits a head start and arrival
+  times that were too early (example event: +1.4 h DBM, +1.9 h MoDBM). Apex hits are unaffected.
 - **Planet positions** are computed from the selected date, so Earth no longer sits at 0° latitude.
 
 ### Added

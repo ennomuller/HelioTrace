@@ -684,8 +684,8 @@ def test_l3_modbm_transit_physically_plausible(reference_results) -> None:
 
 
 def test_l4_dbm_transit_regression_guard(reference_results) -> None:
-    """DBM transit time must stay within ±5 h of the 69.4 h reference value."""
-    assert abs(reference_results.elapsed_time_DBM_h - 69.4) <= 5.0
+    """DBM transit time must stay within ±5 h of the 70.2 h reference value."""
+    assert abs(reference_results.elapsed_time_DBM_h - 70.2) <= 5.0
 
 
 def test_l5_arrival_velocity_plausible(reference_results) -> None:
@@ -701,3 +701,59 @@ def test_l6_arrival_time_is_datetime(reference_results) -> None:
 def test_l7_dbm_series_length_300(reference_results) -> None:
     assert reference_results.dbm_series is not None
     assert len(reference_results.dbm_series.t_hours) == 300
+
+
+# ---------------------------------------------------------------------------
+# Group M — run_full_simulation: start radius toward the target
+#
+# The ODE propagates the CME front along the Sun–target line. At t0 that front sits
+# at (apex height × projection ratio), not at the apex height itself.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def flank_results(reference_event_df: pd.DataFrame):
+    """Flank hit (ratio ≈ 0.85) coasting at v0 = w = 400 km/s, i.e. without drag in the DBM."""
+    config = SimulationConfig(
+        event_str="Flank coasting test",
+        target=TargetConfig(name="Earth", lon=0.0, lat=0.0, distance=1.0),
+        height_error=0.25,
+        w=400.0,
+        w_type="slow",
+        ssn=100.0,
+        c_d=1.0,
+        v0_override_kms=400.0,
+    )
+    return run_full_simulation(reference_event_df, config)
+
+
+def test_m1_start_radius_is_projected_apex_height(flank_results) -> None:
+    assert 0.3 < flank_results.projection_ratio < 0.95  # really a flank hit
+    expected = flank_results.derived.r0_rsun * flank_results.projection_ratio
+    assert math.isclose(flank_results.r0_target_rsun, expected, rel_tol=1e-12)
+
+
+def test_m2_both_models_start_at_projected_radius(flank_results) -> None:
+    for series in (flank_results.dbm_series, flank_results.modbm_series):
+        assert math.isclose(series.r_rsun[0], flank_results.r0_target_rsun, rel_tol=1e-9)
+
+
+def test_m3_flank_coasting_matches_closed_form(flank_results) -> None:
+    """Without drag: t = (d − r0·ratio) / v."""
+    r0_km = flank_results.derived.r0_rsun * flank_results.projection_ratio * _RSUN_TO_KM
+    expected_h = (_AU_TO_KM - r0_km) / 400.0 / 3600.0
+    assert math.isclose(flank_results.elapsed_time_DBM_h, expected_h, rel_tol=1e-4)
+
+
+def test_m4_observed_apex_height_is_unchanged(flank_results) -> None:
+    assert flank_results.derived.r0_rsun == 14.0
+
+
+def test_m5_self_similar_apex_matches_observation_at_t0(flank_results) -> None:
+    """Scaling the front back to the apex must give the observed apex height at t0."""
+    apex_at_t0 = flank_results.dbm_series.r_rsun[0] / flank_results.projection_ratio
+    assert math.isclose(apex_at_t0, flank_results.derived.r0_rsun, rel_tol=1e-9)
+
+
+def test_m6_miss_has_no_start_radius(miss_results) -> None:
+    assert miss_results.r0_target_rsun is None

@@ -196,8 +196,8 @@ EN: dict[str, str] = {
     "page.sim.inputs_dbm": "Inputs used — DBM",
     "page.sim.inputs_modbm": "Inputs used — MoDBM",
     "page.sim.metric.r0_help": (
-        "Initial apex height 𝒓₀: greatest observed coronagraph height, used as the "
-        "starting position r(t=0) of the drag ODE [R☉]."
+        "Start radius 𝒓₀ toward the target: greatest observed apex height times the "
+        "projection ratio, used as the starting position r(t=0) of the drag ODE [R☉]."
     ),
     "page.sim.metric.t0_help": (
         "Reference launch time: timestamp of the last (highest) coronagraph "
