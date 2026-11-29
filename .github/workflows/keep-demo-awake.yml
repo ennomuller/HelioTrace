@@ -1,0 +1,43 @@
+name: Keep demo awake
+
+# Streamlit Community Cloud hibernates apps after 12 h without traffic. Visiting every
+# 6 h leaves room for one delayed or dropped run. Off the full hour on purpose: GitHub
+# delays schedules most at the start of every hour.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push: # self-test whenever the keep-alive itself changes
+    branches: [main]
+    paths:
+      - .github/workflows/keep-demo-awake.yml
+      - .github/scripts/wake_demo.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-demo-awake
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      # Uses the Chrome that is preinstalled on GitHub's Ubuntu runners.
+      - name: Visit demo
+        run: uv run --no-project --with playwright==1.65.2 python .github/scripts/wake_demo.py
+
+      - name: Upload failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wake-demo-failure
+          path: wake-demo-failure.png
+          if-no-files-found: ignore
